@@ -1,12 +1,30 @@
 #!/usr/bin/env bash
-# One-time setup for Sawyer over Ethernet.
+# One-time setup for Sawyer over Ethernet (bash and zsh; ROS 2 Jazzy, Kilted, Lyrical).
 # Run once: bash setup.sh
 
 set -eo pipefail
 
 REPO_DIR="$(cd "$(dirname "$0")" && pwd)"
 
-[[ "$SHELL" == */zsh ]] && SHELL_RC="$HOME/.zshrc" || SHELL_RC="$HOME/.bashrc"
+if [[ "${SHELL:-}" == */zsh ]]; then
+    SHELL_RC="$HOME/.zshrc"
+else
+    SHELL_RC="$HOME/.bashrc"
+fi
+
+if [[ -z "${ROS_DISTRO:-}" ]]; then
+    for _d in lyrical kilted jazzy; do
+        if [[ -f "/opt/ros/${_d}/setup.bash" ]]; then
+            ROS_DISTRO="$_d"
+            break
+        fi
+    done
+    unset _d
+fi
+if [[ -z "${ROS_DISTRO:-}" ]]; then
+    echo "ERROR: No supported ROS 2 distro (jazzy, kilted, lyrical) found in /opt/ros" >&2
+    exit 1
+fi
 
 if ! command -v nmcli &>/dev/null; then
     echo "ERROR: nmcli not found. Install NetworkManager first:" >&2
@@ -29,14 +47,14 @@ else
     echo "      Done."
 fi
 
-ZENOH_PKG="ros-${ROS_DISTRO:?ROS_DISTRO is not set - source your ROS 2 setup first}-rmw-zenoh-cpp"
+ZENOH_PKG="ros-${ROS_DISTRO}-rmw-zenoh-cpp"
 echo "[3/4] Installing/updating Zenoh ROS 2 middleware ($ZENOH_PKG)..."
 sudo apt-get update -qq
 sudo apt-get install -y -q "$ZENOH_PKG" 2>&1 | grep -v "^$" | grep -v "autoremove" | grep -v "automatically installed"
 echo "      Zenoh ready."
 
 echo "[4/4] Configuring $SHELL_RC..."
-if ! grep -qF "# Sawyer Bridge" "$SHELL_RC"; then
+if ! grep -qF "# Sawyer Bridge" "$SHELL_RC" 2>/dev/null; then
     cat >> "$SHELL_RC" <<EOF
 
 # Sawyer Bridge
@@ -48,5 +66,10 @@ else
     echo "      Already configured, skipping."
 fi
 
+BRIDGE_TAG="$ROS_DISTRO"
+[[ "$BRIDGE_TAG" == "lyrical" ]] && BRIDGE_TAG="kilted"
 echo ""
-echo "Setup complete. Run: source $SHELL_RC"
+echo "Setup complete for ROS 2 ${ROS_DISTRO} (${SHELL_RC})."
+echo "Next:"
+echo "  source $SHELL_RC"
+echo "  docker pull ghcr.io/rethoughtrobotics/sawyer-zenoh:${BRIDGE_TAG}"

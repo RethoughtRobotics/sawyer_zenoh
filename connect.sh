@@ -5,20 +5,30 @@
 if [[ " $* " =~ \ (-h|--help)\  ]]; then sed -n '2,/^$/{/^#/s/^# \{0,1\}//p}' "$0"; exit 0; fi
 set -e
 
-# Match the host ROS 2 distro tag when available (jazzy or kilted); default to latest (kilted).
+if [[ -z "${ROS_DISTRO:-}" ]]; then
+    for _d in lyrical kilted jazzy; do
+        if [[ -f "/opt/ros/${_d}/setup.bash" ]]; then
+            ROS_DISTRO="$_d"
+            break
+        fi
+    done
+    unset _d
+fi
+
 TAG="${SAWYER_BRIDGE_TAG:-}"
 if [[ -z "$TAG" ]]; then
-    if [[ "${ROS_DISTRO:-}" == "jazzy" || "${ROS_DISTRO:-}" == "kilted" ]]; then
-        TAG="$ROS_DISTRO"
-    else
-        TAG="latest"
-    fi
+    case "${ROS_DISTRO:-}" in
+        jazzy) TAG="jazzy" ;;
+        kilted|lyrical) TAG="kilted" ;;
+        *) TAG="latest" ;;
+    esac
 fi
 IMAGE="ghcr.io/rethoughtrobotics/sawyer-zenoh:${TAG}"
 
-RUNNING=$(docker ps -q --filter ancestor="$IMAGE")
+RUNNING=$(docker ps --format '{{.ID}} {{.Command}}' 2>/dev/null | awk '/run_bridge\.sh/{print $1}')
 if [ -n "$RUNNING" ]; then
-    echo "ERROR: Sawyer bridge already running (container $RUNNING). Stop it first: docker stop $RUNNING" >&2
+    # shellcheck disable=SC2086
+    echo "ERROR: Sawyer bridge already running. Stop it first: docker stop" $RUNNING >&2
     exit 1
 fi
 
