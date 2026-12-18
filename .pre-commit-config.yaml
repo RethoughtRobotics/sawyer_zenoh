@@ -1,0 +1,20 @@
+---
+# ros1_msgs/ is Rethink's ROS 1 message spec, copied verbatim: never reformatted.
+exclude: ^ros1_msgs/
+repos:
+  - repo: https://github.com/polymathrobotics/polymath_code_standard
+    rev: v2.6.1
+    hooks:
+      - id: polymath-general
+        exclude: \.(gif|png|jpg|jpeg)$
+      - id: polymath-shell
+      - id: polymath-docker
+      - id: polymath-markdown
+      - id: polymath-yaml
+  - repo: local
+    hooks:
+      - id: no-arrows-or-em-dashes
+        name: No arrow characters or em dashes
+        language: pygrep
+        entry: \xe2(\x80\x94|\x86[\x90-\xbf]|\x87[\x80-\xbf]|\x9f[\xb0-\xbf])
+        types: [text]

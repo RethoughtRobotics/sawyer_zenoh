@@ -1,3 +1,4 @@
+---
 name: Build and Push Docker Image
 
 on:
@@ -8,11 +9,15 @@ on:
       - run_bridge.sh
       - bridge_topics.yaml
       - ros1_msgs/**
-      - ros2_msgs/**
 
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # ROS-O (ros-one-desktop) currently supports Ubuntu 24.04 Noble distros only.
+        distro: [jazzy, kilted]
 
     permissions:
       contents: read
@@ -27,13 +32,17 @@ jobs:
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
-          password: ${{ secrets.GHCR_TOKEN }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push
         uses: docker/build-push-action@v6
         with:
           context: .
+          build-args: |
+            ROS_DISTRO=${{ matrix.distro }}
           push: true
-          tags: |
-            ghcr.io/rethoughtrobotics/sawyer-zenoh:latest
-            ghcr.io/rethoughtrobotics/sawyer-zenoh:${{ github.sha }}
+          tags: |-
+            ghcr.io/rethoughtrobotics/sawyer-zenoh:${{ matrix.distro }}
+            ghcr.io/rethoughtrobotics/sawyer-zenoh:${{ matrix.distro }}-${{ github.sha }}
+            ${{ matrix.distro == 'kilted' && 'ghcr.io/rethoughtrobotics/sawyer-zenoh:latest' || '' }}
+            ${{ matrix.distro == 'kilted' && format('ghcr.io/rethoughtrobotics/sawyer-zenoh:{0}', github.sha) || '' }}

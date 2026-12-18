@@ -8,20 +8,20 @@ unset ROS_DOMAIN_ID
 
 source /opt/ros/one/setup.bash
 source /ros1_ws/devel/setup.bash
-source /opt/ros/kilted/setup.bash
+# shellcheck source=/dev/null
+source "/opt/ros/${ROS_DISTRO:-kilted}/setup.bash"
 source /ros2_ws/install/setup.bash
 source /bridge_ws/install/local_setup.bash
 
 export RMW_IMPLEMENTATION=rmw_zenoh_cpp
 
-ros2 run rmw_zenoh_cpp rmw_zenohd &
+RUST_LOG="${RUST_LOG:-error,zenoh::net::routing::dispatcher::token=off,zenoh::net::routing::hat::peer=off}" ros2 run rmw_zenoh_cpp rmw_zenohd &
 ZENOHD_PID=$!
 trap 'kill "$ZENOHD_PID" 2>/dev/null; wait "$ZENOHD_PID" 2>/dev/null' EXIT
 
 echo "Waiting for zenoh daemon (pid $ZENOHD_PID)..."
-
 until timeout 1 bash -c 'echo >/dev/tcp/localhost/7447' 2>/dev/null; do
-    kill -0  "$ZENOHD_PID" 2>/dev/null || { echo "ERROR: zenohd exited unexpectedly" >&2; exit 1;}
+    kill -0 "$ZENOHD_PID" 2>/dev/null || { echo "ERROR: zenohd exited unexpectedly" >&2; exit 1; }
     sleep 1
 done
 echo "Zenoh daemon ready."
@@ -37,4 +37,4 @@ echo "ROS master ready."
 
 rosparam load /bridge_topics.yaml
 
-ros2 run ros1_bridge parameter_bridge 
+exec ros2 run ros1_bridge parameter_bridge

@@ -1,20 +1,41 @@
 #!/usr/bin/env bash
-# Connects to Sawyer and runs the bridge.
-# Usage: bash connect.sh
+# Connect to Sawyer and run the bridge (the robot's ROS 1 graph on ROS 2).
+# Usage: bash connect.sh   (alias: sawyer_start)
 
+if [[ " $* " =~ \ (-h|--help)\  ]]; then sed -n '2,/^$/{/^#/s/^# \{0,1\}//p}' "$0"; exit 0; fi
 set -e
+
+# Match the host ROS 2 distro tag when available (jazzy or kilted); default to latest (kilted).
+TAG="${SAWYER_BRIDGE_TAG:-}"
+if [[ -z "$TAG" ]]; then
+    if [[ "${ROS_DISTRO:-}" == "jazzy" || "${ROS_DISTRO:-}" == "kilted" ]]; then
+        TAG="$ROS_DISTRO"
+    else
+        TAG="latest"
+    fi
+fi
+IMAGE="ghcr.io/rethoughtrobotics/sawyer-zenoh:${TAG}"
+
+RUNNING=$(docker ps -q --filter ancestor="$IMAGE")
+if [ -n "$RUNNING" ]; then
+    echo "ERROR: Sawyer bridge already running (container $RUNNING). Stop it first: docker stop $RUNNING" >&2
+    exit 1
+fi
+
+if ss -ltnH 'sport = :7447' | grep -q .; then
+    echo "ERROR: a Zenoh router already listens on port 7447. Stop it first, then start the bridge." >&2
+    exit 1
+fi
 
 echo "Bringing up Ethernet connection..."
 nmcli connection up Rethink
 
 echo "Verifying connectivity..."
 if ! ping -c1 -W2 10.42.0.2 &>/dev/null; then
-    echo "ERROR: Cannot reach 10.42.0.2 — is the robot on and the cable plugged in?" >&2
+    echo "ERROR: Cannot reach 10.42.0.2: is the robot on and the cable plugged in?" >&2
     exit 1
 fi
 echo "Robot is reachable."
 
-echo "Starting bridge..."
-# docker run --rm --network=host ghcr.io/rethoughtrobotics/sawyer-zenoh:latest
-
-docker run --rm --network=host sawyer-zenoh:latest
+echo "Starting bridge ($IMAGE)..."
+docker run --rm --network=host "$IMAGE"

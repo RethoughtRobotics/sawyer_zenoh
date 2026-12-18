@@ -1,15 +1,39 @@
-#!/usr/bin/env bash
+# shellcheck shell=bash
 # Source this file to prepare a terminal for Sawyer ROS 2 work.
 # Usage: source activate.sh   (or via the sawyer_msgs alias)
 
-REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
+if [[ -z "${ROS_DISTRO:-}" ]]; then
+    for _d in lyrical kilted jazzy; do
+        if [[ -f "/opt/ros/${_d}/setup.bash" ]]; then
+            ROS_DISTRO="$_d"
+            break
+        fi
+    done
+    unset _d
+fi
+if [[ -z "${ROS_DISTRO:-}" || ! -f "/opt/ros/${ROS_DISTRO}/setup.bash" ]]; then
+    echo "ERROR: No supported ROS 2 distro (jazzy, kilted, lyrical) found in /opt/ros" >&2
+    # shellcheck disable=SC2317
+    return 1 2>/dev/null || exit 1
+fi
+# shellcheck source=/dev/null
+source "/opt/ros/${ROS_DISTRO}/setup.bash"
 
-source /opt/ros/"${ROS_DISTRO:-kilted}"/setup.bash
-
-if [[ -f "$REPO_DIR/ros2_msgs/install/setup.bash" ]]; then
-    source "$REPO_DIR/ros2_msgs/install/setup.bash"
+if [[ -z "${SAWYER_SDK:-}" ]]; then
+    for _sdk in "$HOME/SawyerSDK" "$HOME/FinalProject/sawyer_sdk"; do
+        if [[ -f "${_sdk}/install/setup.bash" ]]; then
+            SAWYER_SDK="$_sdk"
+            break
+        fi
+    done
+    unset _sdk
+    SAWYER_SDK="${SAWYER_SDK:-$HOME/SawyerSDK}"
+fi
+if [[ -f "$SAWYER_SDK/install/setup.bash" ]]; then
+    # shellcheck source=/dev/null
+    source "$SAWYER_SDK/install/setup.bash"
 else
-    echo "Note: Sawyer message types unavailable. Run: cd $REPO_DIR/ros2_msgs && colcon build"
+    echo "Note: Sawyer message types unavailable. Build SawyerSDK (see README) or set SAWYER_SDK."
 fi
 
 unset ROS_DOMAIN_ID
@@ -20,12 +44,13 @@ echo "  Sawyer ROS 2 environment ready"
 echo "  --------------------------------"
 echo "  ROS:  ${ROS_DISTRO}"
 echo "  RMW:  ${RMW_IMPLEMENTATION}"
-if [[ -f "$REPO_DIR/ros2_msgs/install/setup.bash" ]]; then
-    echo "  Msgs: sawyer_core_msgs, sawyer_motion_msgs"
+if [[ -f "$SAWYER_SDK/install/setup.bash" ]]; then
+    echo "  Msgs: $SAWYER_SDK"
 fi
-if docker ps --filter ancestor=ghcr.io/rethoughtrobotics/sawyer-zenoh:latest --format "{{.ID}}" 2>/dev/null | grep -q .; then
+if docker ps --filter name=sawyer --format "{{.ID}}" 2>/dev/null | grep -q . \
+    || docker ps --format "{{.Image}}" 2>/dev/null | grep -q "sawyer-zenoh"; then
     echo "  Bridge: running"
 else
-    echo "  Bridge: not running — open a new terminal and run sawyer_start"
+    echo "  Bridge: not running. Open a new terminal and run sawyer_start."
 fi
 echo ""
