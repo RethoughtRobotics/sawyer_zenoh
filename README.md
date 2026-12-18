@@ -1,6 +1,11 @@
 # Sawyer Bridge (`sawyer_zenoh`)
 
+![ROS2 Jazzy](https://img.shields.io/badge/ROS2_Jazzy-compatible-brightgreen?logo=ros&logoColor=white)
+![ROS2 Kilted](https://img.shields.io/badge/ROS2_Kilted-compatible-brightgreen?logo=ros&logoColor=white)
+![ROS2 Lyrical](https://img.shields.io/badge/ROS2_Lyrical-compatible-brightgreen?logo=ros&logoColor=white)
+
 Dockerized ROS 1 to ROS 2 bridge for the Rethink Robotics Sawyer robot using `ros1_bridge` and `rmw_zenoh_cpp`.
+Looking for Baxter? See [baxter-zenoh](https://github.com/RethoughtRobotics/baxter-zenoh).
 Publishes prebuilt multi-distro container images to GitHub Container Registry:
 
 - `ghcr.io/rethoughtrobotics/sawyer-zenoh:jazzy` (ROS 2 Jazzy)
